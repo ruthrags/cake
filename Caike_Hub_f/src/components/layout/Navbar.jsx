@@ -17,7 +17,7 @@ import { useApp } from "../../hooks/useApp";
 const links = [
   { to: "/", label: "Home", icon: LuHouse },
   { to: "/catalog", label: "Catalog", icon: LuCakeSlice },
-  { to: "/customization", label: "Customization", icon: LuWandSparkles },
+  { to: "/customization", label: "Customization", icon: LuWandSparkles, customerOnly: true },
   { to: "/profile", label: "Profile", icon: LuUserRound },
   { to: "/orders", label: "Order Tracking", icon: LuTruck, customerOnly: true, authOnly: true },
   { to: "/admin", label: "Admin Dashboard", icon: LuShield, adminOnly: true },
@@ -87,13 +87,15 @@ export function Navbar() {
           })}
       </nav>
       <div className={`nav-actions ${menuOpen ? "open" : ""}`}>
-        <NavLink to="/cart" className="nav-link nav-cart-link" onClick={closeMenu}>
-          <span className="nav-icon" aria-hidden="true">
-            <LuShoppingCart />
-          </span>
-          Cart
-          {cartCount > 0 ? <span className="cart-count">{cartCount}</span> : null}
-        </NavLink>
+        {user?.role !== "admin" ? (
+          <NavLink to="/cart" className="nav-link nav-cart-link" onClick={closeMenu}>
+            <span className="nav-icon" aria-hidden="true">
+              <LuShoppingCart />
+            </span>
+            Cart
+            {cartCount > 0 ? <span className="cart-count">{cartCount}</span> : null}
+          </NavLink>
+        ) : null}
         {!token ? (
           <>
             <p className="auth-state">You are logged out</p>

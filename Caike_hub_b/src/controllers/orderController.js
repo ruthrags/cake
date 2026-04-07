@@ -11,7 +11,7 @@ function calculateTotal(items) {
 }
 
 const checkout = asyncHandler(async (req, res) => {
-  const { paymentProvider = "cod", address } = req.body;
+  const { paymentProvider = "cod", address, paymentReference = "" } = req.body;
 
   if (!address) {
     throw new AppError("Delivery address is required.", 400);
@@ -27,6 +27,9 @@ const checkout = asyncHandler(async (req, res) => {
     quantity: item.quantity,
     priceSnapshot: item.priceSnapshot,
     customization: item.customization,
+    customizationImage: item.customizationImage,
+    sizeLabel: item.sizeLabel,
+    sizeWeightKg: item.sizeWeightKg,
   }));
 
   const totalAmount = calculateTotal(items);
@@ -34,14 +37,20 @@ const checkout = asyncHandler(async (req, res) => {
     provider: paymentProvider,
     amount: totalAmount,
     receipt: `receipt_${Date.now()}`,
+    paymentReference,
   });
+
+  const normalizedReference = (paymentReference || payment.paymentReference || "").trim();
+  const paymentStatus =
+    payment.provider === "qrcode" ? (normalizedReference ? "paid" : "pending") : "pending";
 
   const order = await Order.create({
     user: req.user._id,
     items,
     totalAmount,
     paymentProvider: payment.provider,
-    paymentReference: payment.paymentReference,
+    paymentReference: payment.paymentReference || normalizedReference,
+    paymentStatus,
     status: "placed",
     address,
   });
@@ -57,7 +66,7 @@ const checkout = asyncHandler(async (req, res) => {
 });
 
 const placeOrder = asyncHandler(async (req, res) => {
-  const { items, address, paymentProvider = "cod" } = req.body;
+  const { items, address, paymentProvider = "cod", paymentReference = "" } = req.body;
 
   if (!address || !Array.isArray(items) || items.length === 0) {
     throw new AppError("Items and address are required.", 400);
@@ -68,14 +77,20 @@ const placeOrder = asyncHandler(async (req, res) => {
     provider: paymentProvider,
     amount: totalAmount,
     receipt: `receipt_${Date.now()}`,
+    paymentReference,
   });
+
+  const normalizedReference = (paymentReference || payment.paymentReference || "").trim();
+  const paymentStatus =
+    payment.provider === "qrcode" ? (normalizedReference ? "paid" : "pending") : "pending";
 
   const order = await Order.create({
     user: req.user._id,
     items,
     totalAmount,
     paymentProvider: payment.provider,
-    paymentReference: payment.paymentReference,
+    paymentReference: payment.paymentReference || normalizedReference,
+    paymentStatus,
     status: "placed",
     address,
   });
@@ -101,6 +116,9 @@ const updateOrderStatus = asyncHandler(async (req, res) => {
   }
 
   order.status = status;
+  if (status === "delivered" && order.paymentProvider === "cod" && order.paymentStatus !== "paid") {
+    order.paymentStatus = "paid";
+  }
   await order.save();
 
   const user = await User.findById(order.user);

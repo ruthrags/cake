@@ -17,7 +17,20 @@ const orderItemSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    sizeLabel: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    sizeWeightKg: {
+      type: Number,
+      min: 0,
+    },
     customization: {
+      type: String,
+      default: "",
+    },
+    customizationImage: {
       type: String,
       default: "",
     },
@@ -43,8 +56,13 @@ const orderSchema = new mongoose.Schema(
     },
     paymentProvider: {
       type: String,
-      enum: ["stripe", "razorpay", "cod"],
+      enum: ["stripe", "razorpay", "cod", "qrcode"],
       default: "cod",
+    },
+    paymentStatus: {
+      type: String,
+      enum: ["pending", "paid"],
+      default: "pending",
     },
     paymentReference: {
       type: String,

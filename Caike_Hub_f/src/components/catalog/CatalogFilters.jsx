@@ -12,6 +12,7 @@ export function CatalogFilters({ filters, onChange }) {
           <option value="wedding">Wedding</option>
           <option value="birthday">Birthday</option>
           <option value="custom">Custom</option>
+          <option value="piece">Piece</option>
         </select>
       </label>
       <label>

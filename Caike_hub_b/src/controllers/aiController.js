@@ -28,6 +28,7 @@ const createDesign = asyncHandler(async (req, res) => {
   res.status(201).json({
     success: true,
     design,
+    imageDataUrl: aiResult.metadata?.imageDataUrl || "",
   });
 });
 

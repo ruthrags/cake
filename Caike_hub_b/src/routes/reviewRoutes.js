@@ -1,10 +1,10 @@
 const express = require("express");
 const { addOrUpdateReview, getCakeRatings } = require("../controllers/reviewController");
-const { protect } = require("../middleware/authMiddleware");
+const { protect, authorizeRoles } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
 router.get("/:cakeId", getCakeRatings);
-router.post("/", protect, addOrUpdateReview);
+router.post("/", protect, authorizeRoles("customer"), addOrUpdateReview);
 
 module.exports = router;

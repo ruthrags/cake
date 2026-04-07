@@ -6,12 +6,14 @@ import { CatalogPage } from "../pages/CatalogPage";
 import { CakeDetailPage } from "../pages/CakeDetailPage";
 import { CustomizationPage } from "../pages/CustomizationPage";
 import { CartPage } from "../pages/CartPage";
+import { CheckoutPage } from "../pages/CheckoutPage";
 import { OrderTrackingPage } from "../pages/OrderTrackingPage";
 import { ProfilePage } from "../pages/ProfilePage";
 import { AdminDashboardPage } from "../pages/AdminDashboardPage";
 import { LoginPage } from "../pages/LoginPage";
 import { SignupPage } from "../pages/SignupPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
+import { FlashPage } from "../pages/FlashPage";
 
 function ProtectedRoute({ children }) {
   const { token } = useApp();
@@ -24,6 +26,12 @@ function AdminRoute({ children }) {
   return user?.role === "admin" ? children : <Navigate to="/" replace />;
 }
 
+function CustomerRoute({ children }) {
+  const { token, user } = useApp();
+  if (!token) return <Navigate to="/login" replace />;
+  return user?.role === "customer" ? children : <Navigate to="/admin" replace />;
+}
+
 export function AppRoutes() {
   return (
     <Routes>
@@ -34,17 +42,25 @@ export function AppRoutes() {
         <Route
           path="/customization"
           element={
-            <ProtectedRoute>
+            <CustomerRoute>
               <CustomizationPage />
-            </ProtectedRoute>
+            </CustomerRoute>
           }
         />
         <Route
           path="/cart"
           element={
-            <ProtectedRoute>
+            <CustomerRoute>
               <CartPage />
-            </ProtectedRoute>
+            </CustomerRoute>
+          }
+        />
+        <Route
+          path="/checkout"
+          element={
+            <CustomerRoute>
+              <CheckoutPage />
+            </CustomerRoute>
           }
         />
         <Route
@@ -73,6 +89,7 @@ export function AppRoutes() {
         />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
+        <Route path="/flash" element={<FlashPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

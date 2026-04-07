@@ -11,6 +11,9 @@ export function ReviewList({ reviews = [] }) {
             <strong>{review.user?.name || "User"}</strong>
             <span className="review-rating-badge">Cake rating {review.rating}/5</span>
           </div>
+          {review.imageUrl ? (
+            <img src={review.imageUrl} alt="Cake from review" className="review-image" />
+          ) : null}
           <p>{review.comment || "No comment"}</p>
         </article>
       ))}

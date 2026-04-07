@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useApp } from "../hooks/useApp";
 import { cakeService } from "../services/cakeService";
-import { cartService } from "../services/cartService";
 import "../styles/CakeDetailPage.css";
 import { reviewService } from "../services/reviewService";
 import { ReviewForm } from "../components/reviews/ReviewForm";
@@ -11,9 +10,11 @@ import { formatCurrency } from "../utils/format";
 
 export function CakeDetailPage() {
   const { cakeId } = useParams();
-  const { token, notify, setCartCount } = useApp();
+  const { token, notify, user } = useApp();
+  const navigate = useNavigate();
   const [cake, setCake] = useState(null);
   const [ratings, setRatings] = useState({ averageRating: 0, reviews: [], reviewCount: 0 });
+  const [selectedSize, setSelectedSize] = useState("");
 
   useEffect(() => {
     async function load() {
@@ -23,6 +24,12 @@ export function CakeDetailPage() {
           reviewService.listForCake(cakeId),
         ]);
         setCake(cakeData.cake);
+        const options = cakeData.cake?.sizeOptions || [];
+        if (options.length) {
+          setSelectedSize(options[0].label || "");
+        } else {
+          setSelectedSize("");
+        }
         setRatings(reviewData);
       } catch (error) {
         notify(error.message, "error");
@@ -31,22 +38,6 @@ export function CakeDetailPage() {
 
     load();
   }, [cakeId, notify]);
-
-  async function addToCart() {
-    if (!token) {
-      notify("Please login to add to cart", "warning");
-      return;
-    }
-
-    try {
-      const data = await cartService.add({ cakeId, quantity: 1 }, token);
-      const count = (data.cart?.items || []).reduce((sum, item) => sum + item.quantity, 0);
-      setCartCount(count);
-      notify("Cake added to cart", "success");
-    } catch (error) {
-      notify(error.message, "error");
-    }
-  }
 
   async function submitReview(payload) {
     if (!token) {
@@ -68,6 +59,39 @@ export function CakeDetailPage() {
     return <p>Loading cake details...</p>;
   }
 
+  const sizeOptions = (cake.sizeOptions || [])
+    .slice()
+    .sort((a, b) => Number(a.weightKg) - Number(b.weightKg));
+  const selectedOption =
+    sizeOptions.find((item) => (item.label || "") === selectedSize) || sizeOptions[0];
+  const displayPrice = selectedOption?.price ?? cake.price;
+
+  function handleBuyNow() {
+    if (!token) {
+      notify("Please login to place an order", "warning");
+      return;
+    }
+
+    if (cake.category === "piece") {
+      navigate("/checkout", {
+        state: {
+          cakeId: cake._id,
+          sizeLabel: "Piece",
+          sizeWeightKg: null,
+        },
+      });
+      return;
+    }
+
+    navigate("/checkout", {
+      state: {
+        cakeId: cake._id,
+        sizeLabel: selectedOption?.label || "",
+        sizeWeightKg: selectedOption?.weightKg,
+      },
+    });
+  }
+
   return (
     <div className="stack-lg">
       <section className="detail-grid">
@@ -80,27 +104,54 @@ export function CakeDetailPage() {
           <h1>{cake.name}</h1>
           <p>{cake.description || "No description"}</p>
           <div className="cake-meta">
-            <strong>{formatCurrency(cake.price)}</strong>
+            <strong>{formatCurrency(displayPrice)}</strong>
             <span>
               Avg rating {Number(ratings.averageRating || 0).toFixed(1)} ({ratings.reviewCount})
             </span>
           </div>
-          <div className="row-actions">
-            <button type="button" className="btn" onClick={addToCart}>
-              Add to cart
-            </button>
-            <Link className="btn ghost" to="/customization">
-              Customize with AI
-            </Link>
-          </div>
+          {sizeOptions.length ? (
+            <div className="detail-size-select">
+              <span>Size</span>
+              <div className="detail-size-options">
+                {sizeOptions.map((option) => {
+                  const value = option.label || "";
+                  const isActive = value === (selectedOption?.label || "");
+                  return (
+                    <button
+                      key={option.label || option.weightKg}
+                      type="button"
+                      className={`detail-size-chip ${isActive ? "active" : ""}`}
+                      onClick={() => setSelectedSize(value)}
+                    >
+                      {option.label || `${option.weightKg} kg`} · {formatCurrency(option.price || 0)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : cake.category === "piece" ? (
+            <div className="detail-size-select">
+              <span>Size</span>
+              <strong>Piece · {formatCurrency(cake.price)}</strong>
+            </div>
+          ) : null}
+          {user?.role === "customer" ? (
+            <div className="row-actions">
+              <button type="button" className="btn" onClick={handleBuyNow}>
+                Buy Now
+              </button>
+            </div>
+          ) : null}
         </article>
       </section>
 
       <section className="grid-two">
-        <article className="panel">
-          <h2>Add review</h2>
-          <ReviewForm onSubmit={submitReview} />
-        </article>
+        {user?.role === "customer" ? (
+          <article className="panel">
+            <h2>Add review</h2>
+            <ReviewForm onSubmit={submitReview} />
+          </article>
+        ) : null}
         <article className="panel">
           <h2>Customer reviews</h2>
           <ReviewList reviews={ratings.reviews} />

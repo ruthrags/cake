@@ -14,7 +14,7 @@ const razorpayClient =
       })
     : null;
 
-async function createPayment({ provider, amount, currency = "INR", receipt }) {
+async function createPayment({ provider, amount, currency = "INR", receipt, paymentReference }) {
   if (provider === "stripe") {
     if (!stripeClient) {
       return {
@@ -54,6 +54,13 @@ async function createPayment({ provider, amount, currency = "INR", receipt }) {
       provider: "razorpay",
       paymentReference: order.id,
       razorpayOrder: order,
+    };
+  }
+
+  if (provider === "qrcode") {
+    return {
+      provider: "qrcode",
+      paymentReference: paymentReference?.trim() || "",
     };
   }
 

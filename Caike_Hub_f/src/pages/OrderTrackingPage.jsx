@@ -59,9 +59,13 @@ export function OrderTrackingPage() {
           <div className="order-items-list">
             {(order.items || []).map((item, idx) => {
               const cake = item.cake || {};
-              const imgSrc = typeof cake === "object" ? cake.imageUrl : null;
+              const imgSrc = item.customizationImage || (typeof cake === "object" ? cake.imageUrl : null);
               const name = typeof cake === "object" ? cake.name : "Cake";
               const desc = typeof cake === "object" ? cake.description : "";
+              const customization = item.customization?.trim();
+              const sizeLabel = item.sizeLabel?.trim();
+              const sizeText =
+                sizeLabel || (Number.isFinite(Number(item.sizeWeightKg)) ? `${item.sizeWeightKg} kg` : "");
               return (
                 <div key={item._id || idx} className="order-item-row">
                   {imgSrc ? (
@@ -72,6 +76,8 @@ export function OrderTrackingPage() {
                   <div className="order-item-info">
                     <strong>{name}</strong>
                     {desc ? <p className="cart-item-desc">{desc}</p> : null}
+                    {sizeText ? <p className="cart-item-customization">Size: {sizeText}</p> : null}
+                    {customization ? <p className="cart-item-customization">{customization}</p> : null}
                     <p>{item.quantity} pc{item.quantity !== 1 ? "s" : ""} &nbsp;×&nbsp; {formatCurrency(item.priceSnapshot)}</p>
                   </div>
                   <span className="order-item-subtotal">{formatCurrency(item.priceSnapshot * item.quantity)}</span>

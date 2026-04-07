@@ -18,7 +18,20 @@ const cartItemSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    sizeLabel: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    sizeWeightKg: {
+      type: Number,
+      min: 0,
+    },
     customization: {
+      type: String,
+      default: "",
+    },
+    customizationImage: {
       type: String,
       default: "",
     },

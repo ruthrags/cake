@@ -10,6 +10,7 @@ export function CartPage() {
   const [cart, setCart] = useState({ items: [] });
   const [address, setAddress] = useState("");
   const [paymentProvider, setPaymentProvider] = useState("cod");
+  const [paymentReference, setPaymentReference] = useState("");
   const [loading, setLoading] = useState(true);
   const [orderPlaced, setOrderPlaced] = useState(false);
 
@@ -36,9 +37,27 @@ export function CartPage() {
     [cart.items]
   );
 
-  async function removeItem(cakeId) {
+  const expandedItems = useMemo(
+    () =>
+      cart.items.flatMap((item) => {
+        const qty = Number(item.quantity) || 0;
+        return Array.from({ length: qty }, (_, index) => ({ item, index }));
+      }),
+    [cart.items]
+  );
+
+  const isCheckoutDisabled =
+    !address.trim() || cart.items.length === 0 || (paymentProvider === "qrcode" && !paymentReference.trim());
+
+  async function removeItem(item) {
+    const cakeId = item.cake?._id || item.cake;
     try {
-      const data = await cartService.remove(cakeId, token);
+      const data = await cartService.remove(cakeId, token, {
+        sizeLabel: item.sizeLabel || "",
+        sizeWeightKg: item.sizeWeightKg,
+        customization: item.customization || "",
+        customizationImage: item.customizationImage || "",
+      });
       setCart(data.cart || { items: [] });
       const count = (data.cart?.items || []).reduce((sum, item) => sum + item.quantity, 0);
       setCartCount(count);
@@ -53,16 +72,24 @@ export function CartPage() {
 
     try {
       if (nextQuantity <= 0) {
-        await removeItem(cakeId);
+        await removeItem(item);
         return;
       }
 
-      await cartService.remove(cakeId, token);
+      await cartService.remove(cakeId, token, {
+        sizeLabel: item.sizeLabel || "",
+        sizeWeightKg: item.sizeWeightKg,
+        customization: item.customization || "",
+        customizationImage: item.customizationImage || "",
+      });
       const data = await cartService.add(
         {
           cakeId,
           quantity: nextQuantity,
           customization: item.customization || "",
+          customizationImage: item.customizationImage || "",
+          sizeLabel: item.sizeLabel || "",
+          sizeWeightKg: item.sizeWeightKg,
         },
         token
       );
@@ -78,7 +105,10 @@ export function CartPage() {
 
   async function checkout() {
     try {
-      const data = await orderService.checkout({ paymentProvider, address }, token);
+      const data = await orderService.checkout(
+        { paymentProvider, address, paymentReference },
+        token
+      );
       setCart({ items: [] });
       setOrderPlaced(true);
       setCartCount(0);
@@ -120,15 +150,45 @@ export function CartPage() {
         ) : null}
       </section>
       {loading ? <p>Loading cart...</p> : null}
+      <section className="panel stack">
+        <h3>Items in cart ({expandedItems.length})</h3>
+        {expandedItems.length ? (
+          <div className="cart-summary-list">
+            {expandedItems.map(({ item, index }, itemIndex) => {
+              const cake = item.cake || {};
+              const name = typeof cake === "object" ? cake.name : "Cake";
+              const cakeId = cake._id || item.cake || "item";
+              const customization = item.customization?.trim();
+              const sizeLabel = item.sizeLabel?.trim();
+              const sizeText =
+                sizeLabel || (Number.isFinite(Number(item.sizeWeightKg)) ? `${item.sizeWeightKg} kg` : "");
+              return (
+                <div key={`${cakeId}-${index}-${itemIndex}`} className="cart-summary-pill">
+                  <strong>{name}</strong>
+                  {sizeText ? <span className="cart-summary-custom">{sizeText}</span> : null}
+                  {customization ? <span className="cart-summary-custom">{customization}</span> : null}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p>Your cart is empty.</p>
+        )}
+      </section>
       <div className="stack">
         {cart.items.map((item) => {
           const cake = item.cake || {};
-          const imgSrc = typeof cake === "object" ? cake.imageUrl : null;
+          const imgSrc = item.customizationImage || (typeof cake === "object" ? cake.imageUrl : null);
           const name = typeof cake === "object" ? cake.name : "Cake";
           const desc = typeof cake === "object" ? cake.description : "";
+          const customization = item.customization?.trim();
+          const sizeLabel = item.sizeLabel?.trim();
+          const sizeText =
+            sizeLabel || (Number.isFinite(Number(item.sizeWeightKg)) ? `${item.sizeWeightKg} kg` : "");
           const cakeId = cake._id || item.cake;
+          const itemKey = `${cakeId}-${sizeLabel || "default"}-${customization || "none"}`;
           return (
-            <article key={cakeId} className="cart-item">
+            <article key={itemKey} className="cart-item">
               {imgSrc ? (
                 <img src={imgSrc} alt={name} className="cart-item-img" />
               ) : (
@@ -137,6 +197,8 @@ export function CartPage() {
               <div className="cart-item-info">
                 <h4>{name}</h4>
                 {desc ? <p className="cart-item-desc">{desc}</p> : null}
+                {sizeText ? <p className="cart-item-customization">Size: {sizeText}</p> : null}
+                {customization ? <p className="cart-item-customization">{customization}</p> : null}
                 <p>{formatCurrency(item.priceSnapshot)} / pc &nbsp;·&nbsp; {item.quantity} pc{item.quantity !== 1 ? "s" : ""} &nbsp;= <strong>{formatCurrency(item.priceSnapshot * item.quantity)}</strong></p>
               </div>
               <div className="row-actions">
@@ -151,7 +213,7 @@ export function CartPage() {
                 <button className="btn ghost" type="button" onClick={() => updateQuantity(item, item.quantity + 1)}>
                   +
                 </button>
-                <button className="btn ghost" type="button" onClick={() => removeItem(cakeId)}>
+                <button className="btn ghost" type="button" onClick={() => removeItem(item)}>
                   Remove
                 </button>
               </div>
@@ -176,14 +238,30 @@ export function CartPage() {
           Payment provider
           <select
             value={paymentProvider}
-            onChange={(event) => setPaymentProvider(event.target.value)}
+            onChange={(event) => {
+              setPaymentProvider(event.target.value);
+              setPaymentReference("");
+            }}
           >
             <option value="cod">Cash on delivery</option>
-            <option value="stripe">Stripe</option>
-            <option value="razorpay">Razorpay</option>
+            <option value="qrcode">QR code (UPI)</option>
           </select>
         </label>
-        <button className="btn" type="button" onClick={checkout}>
+        {paymentProvider === "qrcode" ? (
+          <div className="qr-payment-card">
+            <img src="/qrcode.jpeg" alt="Scan QR code to pay" className="qr-image" />
+            <div className="qr-details">
+              <p className="qr-title">Scan and pay, then share your UPI reference</p>
+              <p className="qr-subtitle">Enter the UTR/Transaction ID so the admin can verify your payment.</p>
+              <input
+                placeholder="UPI reference / UTR number"
+                value={paymentReference}
+                onChange={(event) => setPaymentReference(event.target.value)}
+              />
+            </div>
+          </div>
+        ) : null}
+        <button className="btn" type="button" onClick={checkout} disabled={isCheckoutDisabled}>
           Place order
         </button>
       </section>

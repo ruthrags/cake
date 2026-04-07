@@ -4,25 +4,84 @@ const Order = require("../models/Order");
 const asyncHandler = require("../utils/asyncHandler");
 const AppError = require("../utils/AppError");
 
-const createCake = asyncHandler(async (req, res) => {
-  const { name, description, price, imageUrl } = req.body;
-  if (!name || typeof price !== "number") {
-    throw new AppError("Cake name and numeric price are required.", 400);
+function buildSizeOptionsFromBasePrice(basePrice) {
+  const numericPrice = Number(basePrice);
+  if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+    throw new AppError("1 kg price must be a positive number.", 400);
   }
 
-  const cake = await Cake.create({ name, description, price, imageUrl });
+  return [
+    { label: "0.5 kg", weightKg: 0.5, price: Math.round(numericPrice * 0.5) },
+    { label: "1 kg", weightKg: 1, price: Math.round(numericPrice) },
+    { label: "1.5 kg", weightKg: 1.5, price: Math.round(numericPrice * 1.5) },
+    { label: "2 kg", weightKg: 2, price: Math.round(numericPrice * 2) },
+  ];
+}
+
+const createCake = asyncHandler(async (req, res) => {
+  const { name, description, imageUrl, category, price } = req.body;
+  if (!name) {
+    throw new AppError("Cake name is required.", 400);
+  }
+
+  if (category === "piece") {
+    const numericPrice = Number(price);
+    if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+      throw new AppError("Piece price must be a positive number.", 400);
+    }
+    const cake = await Cake.create({
+      name,
+      description,
+      imageUrl,
+      category,
+      price: numericPrice,
+      sizeOptions: [],
+    });
+    res.status(201).json({ success: true, cake });
+    return;
+  }
+
+  const options = buildSizeOptionsFromBasePrice(price);
+  const basePrice = Number(price);
+
+  const cake = await Cake.create({
+    name,
+    description,
+    imageUrl,
+    category,
+    price: basePrice,
+    sizeOptions: options,
+  });
   res.status(201).json({ success: true, cake });
 });
 
 const updateCake = asyncHandler(async (req, res) => {
-  const cake = await Cake.findByIdAndUpdate(req.params.cakeId, req.body, {
+  const payload = { ...req.body };
+  const existingCake = await Cake.findById(req.params.cakeId);
+  if (!existingCake) {
+    throw new AppError("Cake not found.", 404);
+  }
+
+  const effectiveCategory = payload.category || existingCake.category;
+  if (effectiveCategory === "piece") {
+    const numericPrice = Number(payload.price ?? existingCake.price);
+    if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+      throw new AppError("Piece price must be a positive number.", 400);
+    }
+    payload.price = numericPrice;
+    payload.sizeOptions = [];
+    payload.category = "piece";
+  } else {
+    const basePrice = Number(payload.price ?? existingCake.price);
+    const options = buildSizeOptionsFromBasePrice(basePrice);
+    payload.price = basePrice;
+    payload.sizeOptions = options;
+  }
+
+  const cake = await Cake.findByIdAndUpdate(req.params.cakeId, payload, {
     new: true,
     runValidators: true,
   });
-
-  if (!cake) {
-    throw new AppError("Cake not found.", 404);
-  }
 
   res.json({ success: true, cake });
 });
@@ -60,7 +119,10 @@ const updateUserRole = asyncHandler(async (req, res) => {
 });
 
 const listOrders = asyncHandler(async (_req, res) => {
-  const orders = await Order.find().populate("user", "name email role").sort({ createdAt: -1 });
+  const orders = await Order.find()
+    .populate("user", "name email role")
+    .populate("items.cake")
+    .sort({ createdAt: -1 });
   res.json({ success: true, orders });
 });
 

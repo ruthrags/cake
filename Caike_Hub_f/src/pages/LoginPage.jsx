@@ -19,7 +19,7 @@ export function LoginPage() {
       const data = await authService.login(form);
       login({ token: data.token, user: data.user });
       notify("Login successful", "success");
-      navigate("/");
+      navigate("/flash", { state: { duration: 5000, redirectTo: "/" } });
     } catch (error) {
       notify(error.message, "error");
     }

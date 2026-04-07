@@ -16,6 +16,30 @@ const cakeSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    sizeOptions: [
+      {
+        label: {
+          type: String,
+          trim: true,
+          default: "",
+        },
+        weightKg: {
+          type: Number,
+          min: 0,
+        },
+        price: {
+          type: Number,
+          min: 0,
+        },
+      },
+    ],
+    category: {
+      type: String,
+      enum: ["classic", "wedding", "birthday", "custom", "piece"],
+      default: "classic",
+      lowercase: true,
+      trim: true,
+    },
     imageUrl: {
       type: String,
       default: "",

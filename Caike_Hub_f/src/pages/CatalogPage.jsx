@@ -8,7 +8,7 @@ import { CatalogFilters } from "../components/catalog/CatalogFilters";
 import { CakeCard } from "../components/catalog/CakeCard";
 
 export function CatalogPage() {
-  const { token, notify, setCartCount } = useApp();
+  const { token, notify, setCartCount, user } = useApp();
   const [cakes, setCakes] = useState([]);
   const [ratings, setRatings] = useState({});
   const [loading, setLoading] = useState(true);
@@ -49,23 +49,38 @@ export function CatalogPage() {
 
   const filteredCakes = useMemo(() => {
     return cakes.filter((cake) => {
+      const sizePrices = (cake.sizeOptions || [])
+        .map((option) => Number(option.price))
+        .filter((price) => Number.isFinite(price) && price > 0);
+      const displayPrice = sizePrices.length ? Math.min(...sizePrices) : cake.price;
       const categoryOk =
         filters.category === "all" ||
+        (cake.category || "classic").toLowerCase().includes(filters.category.toLowerCase()) ||
         (cake.description || "").toLowerCase().includes(filters.category.toLowerCase());
-      const priceOk = !filters.maxPrice || cake.price <= filters.maxPrice;
+      const priceOk = !filters.maxPrice || displayPrice <= filters.maxPrice;
       const ratingOk = (ratings[cake._id] || 0) >= filters.minRating;
       return categoryOk && priceOk && ratingOk;
     });
   }, [cakes, filters, ratings]);
 
-  async function addToCart(cakeId) {
+  async function addToCart(cake) {
     if (!token) {
       notify("Please login to add items to cart", "warning");
       return;
     }
 
     try {
-      const data = await cartService.add({ cakeId, quantity: 1 }, token);
+      const sizeOptions = cake?.sizeOptions || [];
+      const option = sizeOptions[0];
+      const data = await cartService.add(
+        {
+          cakeId: cake._id,
+          quantity: 1,
+          sizeLabel: option?.label || "",
+          sizeWeightKg: option?.weightKg,
+        },
+        token
+      );
       const count = (data.cart?.items || []).reduce((sum, item) => sum + item.quantity, 0);
       setCartCount(count);
       notify("Added to cart", "success");
@@ -74,6 +89,7 @@ export function CatalogPage() {
     }
   }
 
+
   return (
     <div className="stack-lg">
       <h1>Catalog</h1>
@@ -81,7 +97,12 @@ export function CatalogPage() {
       {loading ? <p>Loading cakes...</p> : null}
       <section className="catalog-grid">
         {filteredCakes.map((cake) => (
-          <CakeCard key={cake._id} cake={cake} rating={ratings[cake._id]} onAdd={addToCart} />
+          <CakeCard
+            key={cake._id}
+            cake={cake}
+            onAdd={addToCart}
+            hideActions={user?.role === "admin"}
+          />
         ))}
       </section>
       {!loading && !filteredCakes.length ? <p>No cakes match your filters.</p> : null}

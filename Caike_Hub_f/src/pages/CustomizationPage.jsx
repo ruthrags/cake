@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useApp } from "../hooks/useApp";
 import { aiService } from "../services/aiService";
 import { cartService } from "../services/cartService";
@@ -7,6 +8,7 @@ import "../styles/CustomizationPage.css";
 
 export function CustomizationPage() {
   const { token, user, notify, setCartCount } = useApp();
+  const navigate = useNavigate();
   const [prompt, setPrompt] = useState("");
   const [file, setFile] = useState(null);
   const [design, setDesign] = useState("");
@@ -51,7 +53,7 @@ export function CustomizationPage() {
       const enrichedPrompt = `${prompt}${shapeNote}${toppingNote}`;
       const data = await aiService.generateWithPrompt(enrichedPrompt, token);
       const generated = data.design?.generatedDesign || "No design returned";
-      const imageDataUrl = data.design?.metadata?.imageDataUrl || "";
+      const imageDataUrl = data.imageDataUrl || data.design?.metadata?.imageDataUrl || "";
       setDesign(generated);
       setDesignImage(imageDataUrl);
       persistDesign(generated);
@@ -73,7 +75,7 @@ export function CustomizationPage() {
     try {
       const data = await aiService.generateWithImage(file, token);
       const generated = data.design?.generatedDesign || "No design returned";
-      const imageDataUrl = data.design?.metadata?.imageDataUrl || "";
+      const imageDataUrl = data.imageDataUrl || data.design?.metadata?.imageDataUrl || "";
       setDesign(generated);
       setDesignImage(imageDataUrl);
       persistDesign(generated);
@@ -86,18 +88,37 @@ export function CustomizationPage() {
   }
 
   async function addDesignToCart() {
-    if (!selectedCakeId) {
+    if (!token) {
+      notify("Please login to add to cart", "warning");
+      return false;
+    }
+    const fallbackCakeId = selectedCakeId || cakes[0]?._id || "";
+    if (!fallbackCakeId) {
       notify("Choose a cake to attach this design", "warning");
-      return;
+      return false;
+    }
+    if (!selectedCakeId && fallbackCakeId) {
+      setSelectedCakeId(fallbackCakeId);
+    }
+
+    if (!design && !designImage) {
+      notify("Generate a design first", "warning");
+      return false;
     }
 
     try {
+      const selectedCake = cakes.find((item) => item._id === fallbackCakeId);
+      const sizeOption = selectedCake?.sizeOptions?.[0];
       const shapeLabel = selectedShape ? ` | Shape: ${selectedShape}` : "";
+      const baseDesign = design ? design.slice(0, 150) : "Custom AI design";
       const data = await cartService.add(
         {
-          cakeId: selectedCakeId,
+          cakeId: fallbackCakeId,
           quantity: 1,
-          customization: `${design.slice(0, 150)}${shapeLabel}${
+          customizationImage: designImage,
+          sizeLabel: sizeOption?.label || "",
+          sizeWeightKg: sizeOption?.weightKg,
+          customization: `${baseDesign}${shapeLabel}${
             toppings.length ? ` | Toppings: ${toppings.join(", ")}` : ""
           }`,
         },
@@ -106,8 +127,17 @@ export function CustomizationPage() {
       const count = (data.cart?.items || []).reduce((sum, item) => sum + item.quantity, 0);
       setCartCount(count);
       notify("Generated design added to cart", "success");
+      return true;
     } catch (error) {
       notify(error.message, "error");
+      return false;
+    }
+  }
+
+  async function placeOrder() {
+    const added = await addDesignToCart();
+    if (added) {
+      navigate("/cart");
     }
   }
 
@@ -171,25 +201,22 @@ export function CustomizationPage() {
       <section className="panel stack">
         <h3>Preview</h3>
         {loading ? <div className="cupcake-loader">cupcake loader</div> : null}
-        {designImage ? (
-          <img className="preview-box preview-image" src={designImage} alt="AI generated cake design" />
-        ) : (
-          <pre className="preview-box">{design || "Generated cake design appears here"}</pre>
-        )}
-        <label>
-          Select cake
-          <select value={selectedCakeId} onChange={(event) => setSelectedCakeId(event.target.value)}>
-            {cakes.map((cake) => (
-              <option key={cake._id} value={cake._id}>
-                {cake.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {user?.role === "admin" ? (
-          <button className="btn ghost" type="button" onClick={addDesignToCart} disabled={!design}>
-            Add generated design to cart
-          </button>
+      {designImage ? (
+        <img className="preview-box preview-image" src={designImage} alt="AI generated cake design" />
+      ) : (
+        <pre className="preview-box">{design || "Generated cake design appears here"}</pre>
+      )}
+        {(design || designImage) ? (
+          <div className="row-actions">
+            <button
+              className="btn"
+              type="button"
+              onClick={placeOrder}
+              disabled={loading || !(selectedCakeId || cakes[0]?._id)}
+            >
+              Place order
+            </button>
+          </div>
         ) : null}
       </section>
     </div>

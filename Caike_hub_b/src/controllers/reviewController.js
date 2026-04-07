@@ -5,10 +5,15 @@ const asyncHandler = require("../utils/asyncHandler");
 const AppError = require("../utils/AppError");
 
 const addOrUpdateReview = asyncHandler(async (req, res) => {
-  const { cakeId, rating, comment = "" } = req.body;
+  const { cakeId, rating, comment = "", imageUrl = "" } = req.body;
 
-  if (!cakeId || !rating) {
+  if (!cakeId || rating === undefined || rating === null || rating === "") {
     throw new AppError("cakeId and rating are required.", 400);
+  }
+
+  const parsedRating = Number(rating);
+  if (!Number.isFinite(parsedRating) || parsedRating < 1 || parsedRating > 5) {
+    throw new AppError("rating must be a number between 1 and 5.", 400);
   }
 
   const cake = await Cake.findById(cakeId);
@@ -18,7 +23,7 @@ const addOrUpdateReview = asyncHandler(async (req, res) => {
 
   const review = await Review.findOneAndUpdate(
     { user: req.user._id, cake: cakeId },
-    { rating, comment },
+    { rating: parsedRating, comment, imageUrl },
     { new: true, upsert: true, setDefaultsOnInsert: true }
   );
 
