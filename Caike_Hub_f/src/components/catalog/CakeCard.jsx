@@ -1,12 +1,18 @@
 import { Link } from "react-router-dom";
+import { FALLBACK_CAKE_IMAGE, normalizeImageUrl, resolveCakeImage } from "../../utils/images";
 export function CakeCard({ cake, onAdd, hideActions = false, showDetails = false }) {
+  const imageUrl = normalizeImageUrl(cake?.imageUrl);
+  const imageSrc = resolveCakeImage(imageUrl);
   return (
     <article className="cake-card">
       <div className="cake-card-badge">Kid favorite</div>
       <Link to={`/catalog/${cake._id}`} className="cake-card-image-link">
         <img
-          src={cake.imageUrl || "https://images.unsplash.com/photo-1578985545062-69928b1d9587?q=80&w=600"}
+          src={imageSrc}
           alt={cake.name}
+          onError={(event) => {
+            event.currentTarget.src = FALLBACK_CAKE_IMAGE;
+          }}
         />
       </Link>
       <div className="cake-card-body">

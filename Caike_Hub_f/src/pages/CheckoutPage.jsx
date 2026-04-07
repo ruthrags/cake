@@ -5,6 +5,7 @@ import { cakeService } from "../services/cakeService";
 import { orderService } from "../services/orderService";
 import { formatCurrency } from "../utils/format";
 import "../styles/CheckoutPage.css";
+import { FALLBACK_CAKE_DETAIL_IMAGE, normalizeImageUrl, resolveCakeImage } from "../utils/images";
 
 export function CheckoutPage() {
   const { token, notify } = useApp();
@@ -118,6 +119,8 @@ export function CheckoutPage() {
   if (!cake) {
     return <p>Unable to load this cake.</p>;
   }
+  const imageUrl = normalizeImageUrl(cake.imageUrl);
+  const imageSrc = resolveCakeImage(imageUrl, { detail: true });
 
   return (
     <div className="checkout-page stack-lg">
@@ -139,8 +142,11 @@ export function CheckoutPage() {
       <section className="panel checkout-card">
         <div className="checkout-item">
           <img
-            src={cake.imageUrl || "https://images.unsplash.com/photo-1563729784474-d77dbb933a9e?q=80&w=900"}
+            src={imageSrc}
             alt={cake.name}
+            onError={(event) => {
+              event.currentTarget.src = FALLBACK_CAKE_DETAIL_IMAGE;
+            }}
           />
           <div className="checkout-item-info">
             <strong>{cake.name}</strong>

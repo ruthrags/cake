@@ -19,7 +19,8 @@ function buildSizeOptionsFromBasePrice(basePrice) {
 }
 
 const createCake = asyncHandler(async (req, res) => {
-  const { name, description, imageUrl, category, price } = req.body;
+  const { name, description, category, price } = req.body;
+  const imageUrl = String(req.body.imageUrl || "").trim();
   if (!name) {
     throw new AppError("Cake name is required.", 400);
   }
@@ -57,6 +58,9 @@ const createCake = asyncHandler(async (req, res) => {
 
 const updateCake = asyncHandler(async (req, res) => {
   const payload = { ...req.body };
+  if (payload.imageUrl !== undefined) {
+    payload.imageUrl = String(payload.imageUrl || "").trim();
+  }
   const existingCake = await Cake.findById(req.params.cakeId);
   if (!existingCake) {
     throw new AppError("Cake not found.", 404);

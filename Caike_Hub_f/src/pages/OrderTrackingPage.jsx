@@ -5,6 +5,7 @@ import { StatusProgress } from "../components/tracking/StatusProgress";
 import { formatCurrency } from "../utils/format";
 import "../styles/OrderTrackingPage.css";
 import "../styles/CartPage.css";
+import { FALLBACK_CAKE_IMAGE, normalizeImageUrl } from "../utils/images";
 
 export function OrderTrackingPage() {
   const { token, notify } = useApp();
@@ -59,7 +60,9 @@ export function OrderTrackingPage() {
           <div className="order-items-list">
             {(order.items || []).map((item, idx) => {
               const cake = item.cake || {};
-              const imgSrc = item.customizationImage || (typeof cake === "object" ? cake.imageUrl : null);
+              const customizationImage = normalizeImageUrl(item.customizationImage);
+              const cakeImage = normalizeImageUrl(typeof cake === "object" ? cake.imageUrl : "");
+              const imgSrc = customizationImage || cakeImage;
               const name = typeof cake === "object" ? cake.name : "Cake";
               const desc = typeof cake === "object" ? cake.description : "";
               const customization = item.customization?.trim();
@@ -69,7 +72,14 @@ export function OrderTrackingPage() {
               return (
                 <div key={item._id || idx} className="order-item-row">
                   {imgSrc ? (
-                    <img src={imgSrc} alt={name} className="order-item-img" />
+                    <img
+                      src={imgSrc}
+                      alt={name}
+                      className="order-item-img"
+                      onError={(event) => {
+                        event.currentTarget.src = FALLBACK_CAKE_IMAGE;
+                      }}
+                    />
                   ) : (
                     <div className="order-item-img no-img">🎂</div>
                   )}

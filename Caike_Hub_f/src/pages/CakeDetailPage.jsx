@@ -7,6 +7,11 @@ import { reviewService } from "../services/reviewService";
 import { ReviewForm } from "../components/reviews/ReviewForm";
 import { ReviewList } from "../components/reviews/ReviewList";
 import { formatCurrency } from "../utils/format";
+import {
+  FALLBACK_CAKE_DETAIL_IMAGE,
+  normalizeImageUrl,
+  resolveCakeImage,
+} from "../utils/images";
 
 export function CakeDetailPage() {
   const { cakeId } = useParams();
@@ -65,6 +70,8 @@ export function CakeDetailPage() {
   const selectedOption =
     sizeOptions.find((item) => (item.label || "") === selectedSize) || sizeOptions[0];
   const displayPrice = selectedOption?.price ?? cake.price;
+  const imageUrl = normalizeImageUrl(cake.imageUrl);
+  const imageSrc = resolveCakeImage(imageUrl, { detail: true });
 
   function handleBuyNow() {
     if (!token) {
@@ -97,8 +104,11 @@ export function CakeDetailPage() {
       <section className="detail-grid">
         <img
           className="detail-image"
-          src={cake.imageUrl || "https://images.unsplash.com/photo-1563729784474-d77dbb933a9e?q=80&w=900"}
+          src={imageSrc}
           alt={cake.name}
+          onError={(event) => {
+            event.currentTarget.src = FALLBACK_CAKE_DETAIL_IMAGE;
+          }}
         />
         <article className="stack">
           <h1>{cake.name}</h1>

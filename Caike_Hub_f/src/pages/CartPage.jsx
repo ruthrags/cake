@@ -4,6 +4,7 @@ import { cartService } from "../services/cartService";
 import { orderService } from "../services/orderService";
 import { formatCurrency } from "../utils/format";
 import "../styles/CartPage.css";
+import { FALLBACK_CAKE_IMAGE, normalizeImageUrl } from "../utils/images";
 
 export function CartPage() {
   const { token, notify, setCartCount } = useApp();
@@ -178,7 +179,9 @@ export function CartPage() {
       <div className="stack">
         {cart.items.map((item) => {
           const cake = item.cake || {};
-          const imgSrc = item.customizationImage || (typeof cake === "object" ? cake.imageUrl : null);
+          const customizationImage = normalizeImageUrl(item.customizationImage);
+          const cakeImage = normalizeImageUrl(typeof cake === "object" ? cake.imageUrl : "");
+          const imgSrc = customizationImage || cakeImage;
           const name = typeof cake === "object" ? cake.name : "Cake";
           const desc = typeof cake === "object" ? cake.description : "";
           const customization = item.customization?.trim();
@@ -190,7 +193,14 @@ export function CartPage() {
           return (
             <article key={itemKey} className="cart-item">
               {imgSrc ? (
-                <img src={imgSrc} alt={name} className="cart-item-img" />
+                <img
+                  src={imgSrc}
+                  alt={name}
+                  className="cart-item-img"
+                  onError={(event) => {
+                    event.currentTarget.src = FALLBACK_CAKE_IMAGE;
+                  }}
+                />
               ) : (
                 <div className="cart-item-img no-img">🎂</div>
               )}

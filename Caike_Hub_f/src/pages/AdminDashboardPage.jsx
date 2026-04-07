@@ -5,6 +5,7 @@ import { cakeService } from "../services/cakeService";
 import { orderService } from "../services/orderService";
 import { formatCurrency } from "../utils/format";
 import "../styles/AdminDashboardPage.css";
+import { FALLBACK_CAKE_IMAGE, normalizeImageUrl } from "../utils/images";
 
 export function AdminDashboardPage() {
   const { token, notify } = useApp();
@@ -493,7 +494,9 @@ export function AdminDashboardPage() {
                 {filteredOrders.flatMap((order) =>
                   (order.items || []).map((item, index) => {
                     const cake = item.cake || {};
-                    const imageUrl = item.customizationImage || (typeof cake === "object" ? cake.imageUrl : "");
+                    const customizationImage = normalizeImageUrl(item.customizationImage);
+                    const cakeImage = normalizeImageUrl(typeof cake === "object" ? cake.imageUrl : "");
+                    const imageUrl = customizationImage || cakeImage;
                     const customization = item.customization || "";
                     const customName = customization.trim();
                     const sizeLabel = String(item.sizeLabel || "").trim();
@@ -516,7 +519,14 @@ export function AdminDashboardPage() {
                         <td>#{String(order._id).slice(-8).toUpperCase()}</td>
                         <td>
                           {imageUrl ? (
-                            <img src={imageUrl} alt={name} className="admin-cake-thumb" />
+                            <img
+                              src={imageUrl}
+                              alt={name}
+                              className="admin-cake-thumb"
+                              onError={(event) => {
+                                event.currentTarget.src = FALLBACK_CAKE_IMAGE;
+                              }}
+                            />
                           ) : (
                             <div className="admin-cake-thumb admin-cake-thumb-empty">No image</div>
                           )}
